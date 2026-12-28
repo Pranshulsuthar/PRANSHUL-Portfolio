@@ -450,7 +450,7 @@ function initTilt() {
 }
 
 /* ============================================================
-   9. HORIZONTAL WORK SCROLL
+   9. ORBIT GALLERY SCROLL
    ============================================================ */
 function initWork() {
   const section = $('#work');
@@ -458,26 +458,71 @@ function initWork() {
   const bar     = $('#workProgress');
   if (!section || !track) return;
 
-  let current = 0, target = 0, maxShift = 0;
+  const projects = $$('.project', track);
+  if (!projects.length) return;
+
+  let currentPosition = 0, targetPosition = 0;
+  let currentDrop = 0, targetDrop = 0;
+  let maxDrop = 0;
+  const mobileLayout = () => innerWidth <= 900;
 
   const measure = () => {
-    if (isMobile()) { track.style.transform = ''; maxShift = 0; return; }
-    maxShift = Math.max(0, track.scrollWidth - track.parentElement.clientWidth + 40);
+    if (mobileLayout()) {
+      section.style.removeProperty('height');
+      track.style.transform = '';
+      projects.forEach(project => {
+        project.style.transform = '';
+        project.style.opacity = '';
+        project.style.zIndex = '';
+        project.style.pointerEvents = '';
+        project.removeAttribute('inert');
+      });
+      maxDrop = 0;
+      return;
+    }
+
+    const count = projects.length;
+    section.style.height = `${(count + 1) * 100}vh`;
+    const trackTop = track.getBoundingClientRect().top - currentDrop;
+    const tallestProject = Math.max(...projects.map(project => project.offsetHeight));
+    maxDrop = Math.max(
+      0,
+      innerHeight - trackTop - track.clientHeight / 2 - tallestProject / 2 - 24
+    );
   };
 
   const onScroll = () => {
-    if (isMobile()) { if (bar) bar.style.width = '100%'; return; }
+    if (mobileLayout()) { if (bar) bar.style.width = '100%'; return; }
     const rect = section.getBoundingClientRect();
     const total = section.offsetHeight - innerHeight;
     const p = clamp(-rect.top / Math.max(total, 1), 0, 1);
-    target = -p * maxShift;
+    const count = projects.length;
+    const orbitEnd = count > 1 ? (count - 1) / count : 0;
+    targetPosition = orbitEnd > 0
+      ? clamp(p / orbitEnd, 0, 1) * (count - 1)
+      : 0;
+    const exitProgress = clamp((p - orbitEnd) / Math.max(1 - orbitEnd, .001), 0, 1);
+    targetDrop = exitProgress * maxDrop;
     if (bar) bar.style.width = (p * 100) + '%';
   };
 
   const loop = () => {
-    if (!isMobile() && maxShift > 0) {
-      current = lerp(current, target, 0.1);
-      track.style.transform = `translate3d(${current.toFixed(2)}px,0,0)`;
+    if (!mobileLayout()) {
+      currentPosition = reduced ? targetPosition : lerp(currentPosition, targetPosition, .11);
+      currentDrop = reduced ? targetDrop : lerp(currentDrop, targetDrop, .11);
+      track.style.transform = `translate3d(0,${currentDrop.toFixed(2)}px,0)`;
+
+      projects.forEach((project, index) => {
+        const distance = Math.abs(index - currentPosition);
+        const verticalOffset = (index - currentPosition) * 96;
+        const scale = 1 - Math.min(distance, 1) * .055;
+        project.style.transform =
+          `translate3d(-50%,-50%,0) translateY(${verticalOffset.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+        project.style.opacity = String(distance < 1 ? Math.pow(1 - distance, 1.65) : 0);
+        project.style.zIndex = String(projects.length - Math.round(distance));
+        project.style.pointerEvents = distance < .9 ? 'auto' : 'none';
+        project.toggleAttribute('inert', distance >= .9);
+      });
     }
     requestAnimationFrame(loop);
   };
@@ -485,6 +530,166 @@ function initWork() {
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', () => { measure(); onScroll(); });
   measure(); onScroll(); loop();
+}
+
+/* ============================================================
+   9b. PROJECT DETAIL VIEWS
+   ============================================================ */
+function initProjectDetails() {
+  const modal = $('#projectDetail');
+  const content = $('#projectDetailContent');
+  const closeButton = $('#projectDetailClose');
+  const projects = window.PORTFOLIO_PROJECT_DETAILS;
+  if (!modal || !content || !closeButton) return;
+  if (!projects) {
+    console.error('Project details data is missing.');
+    return;
+  }
+
+  let returnFocus = null;
+  const make = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  };
+
+  const addBadges = (container, values, planned) => {
+    values.forEach(value => container.appendChild(make('span', planned ? 'is-planned' : '', value)));
+  };
+
+  const setProjectImage = (image, project) => {
+    image.src = project.image;
+    image.alt = project.imageAlt;
+    image.addEventListener('error', () => {
+      console.error(`Project image failed to load: ${project.image}`);
+    }, { once: true });
+    const caption = image.parentElement
+      ? image.parentElement.querySelector('.project-asset-caption')
+      : null;
+    if (caption) caption.textContent = project.imageLabel;
+  };
+
+  $$('[data-project-id]').forEach(card => {
+    const project = projects[card.dataset.projectId];
+    const image = $('[data-project-image]', card);
+    if (!project || !image) {
+      console.error(`Project image configuration is missing for "${card.dataset.projectId}".`);
+      return;
+    }
+    setProjectImage(image, project);
+  });
+
+  const render = project => {
+    content.replaceChildren();
+
+    const shell = make('div', 'project-detail-shell');
+    const bar = make('div', 'project-detail-bar');
+    bar.append(
+      make('span', '', `SELECTED WORK / ${project.number}`),
+      make('span', '', 'PROJECT PROFILE')
+    );
+
+    const grid = make('div', 'project-detail-grid');
+    const preview = make('div', `project-detail-preview project-detail-asset ${project.name.toLowerCase()}-detail-preview`);
+    const previewImage = make('img', 'project-asset-image');
+    setProjectImage(previewImage, project);
+    preview.append(previewImage, make('span', 'project-asset-caption', project.imageLabel));
+
+    const copy = make('section', 'project-detail-copy');
+    copy.setAttribute('aria-labelledby', 'projectDetailTitle');
+    const title = make('h2', '', project.name);
+    title.id = 'projectDetailTitle';
+    copy.append(
+      make('span', 'project-detail-status', project.status),
+      title,
+      make('p', 'project-detail-category', project.category),
+      make('p', 'project-detail-description', project.description),
+      make('h3', 'project-detail-section-title', 'FEATURES')
+    );
+
+    const featureList = make('ul', 'project-detail-features');
+    project.features.forEach(feature => featureList.appendChild(make('li', '', feature)));
+    copy.append(featureList, make('h3', 'project-detail-section-title', 'TECH STACK'));
+
+    const stack = make('div', 'project-detail-stack');
+    addBadges(stack, project.technologies, false);
+    addBadges(stack, project.plannedTechnologies, true);
+    copy.appendChild(stack);
+
+    const links = make('div', 'project-detail-links');
+    const github = make('a', 'project-detail-link', 'GITHUB ↗');
+    github.href = project.github;
+    github.target = '_blank';
+    github.rel = 'noopener noreferrer';
+    links.appendChild(github);
+
+    if (project.demo) {
+      const demo = make('a', 'project-detail-link project-detail-demo', 'LIVE DEMO ↗');
+      demo.href = project.demo;
+      demo.target = '_blank';
+      demo.rel = 'noopener noreferrer';
+      links.appendChild(demo);
+    } else {
+      const demo = make('button', 'project-detail-link project-detail-demo is-disabled', 'LIVE DEMO · LINK NOT SET');
+      demo.type = 'button';
+      demo.disabled = true;
+      links.appendChild(demo);
+    }
+
+    copy.appendChild(links);
+    grid.append(preview, copy);
+    shell.append(bar, grid);
+    content.appendChild(shell);
+  };
+
+  const close = () => {
+    if (!modal.classList.contains('open')) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('no-scroll');
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+  };
+
+  $$('.project-detail-trigger').forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      const project = projects[trigger.dataset.projectDetails];
+      if (!project) {
+        console.error(`Project details not found for "${trigger.dataset.projectDetails}".`);
+        return;
+      }
+      returnFocus = trigger;
+      render(project);
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('no-scroll');
+      closeButton.focus();
+    });
+  });
+
+  closeButton.addEventListener('click', close);
+  modal.addEventListener('click', event => {
+    if (event.target === modal) close();
+  });
+  addEventListener('keydown', event => {
+    if (!modal.classList.contains('open')) return;
+    if (event.key === 'Escape') {
+      close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = $$('button:not(:disabled),a[href]', modal);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 /* ============================================================
@@ -1170,6 +1375,566 @@ function initSecret() {
 }
 
 /* ============================================================
+   16. ACHIEVEMENTS GALLERY
+   ============================================================ */
+function initAchievements() {
+  const gallery = $('#achievementGallery');
+  if (!gallery) return;
+
+  const archive = $('#achievementArchive');
+  const feature = $('#achievementFeature');
+  const details = $('#achievementDetails');
+  const image = $('#achievementImage');
+  const imageButton = $('#achievementImageButton');
+  const title = $('#achievementTitle');
+  const org = $('#achievementOrg');
+  const description = $('#achievementDescription');
+  const skills = $('#achievementSkills');
+  const credential = $('#achievementCredential');
+  const categoryLabel = $('#achievementCategory');
+  const indexLabel = $('#achievementIndex');
+  const progress = $('#achievementProgress');
+  const dots = $('#achievementDots');
+  const prev = $('#achievementPrev');
+  const next = $('#achievementNext');
+
+  const achievementData = [
+    {
+      id: 'hackathons',
+      name: 'Hackathons',
+      slides: [
+        {
+          image: 'assets/Screenshot 2026-11-11 191413.png',
+          title: "SPHINX'26",
+          org: '24-Hour Hackathon · SPHINX ’26',
+          description: 'A 24-hour hackathon experience focused on rapid ideation, teamwork, problem-solving and building a working solution under pressure.',
+          skills: ['Teamwork', 'Rapid Prototyping', 'Problem Solving'],
+          credential: 'Project experience · MNIT Jaipur'
+        },
+        {
+          image: 'assets/Screenshot 2026-09-23 120039.png',
+          title: 'Smart India Hackathon',
+          org: 'Government of India · National Hackathon',
+          description: 'National-level hackathon participation built around practical problem statements, team collaboration and constrained-time delivery.',
+          skills: ['Innovation', 'Collaboration', 'Product Thinking'],
+          credential: 'Hackathon experience'
+        }
+      ]
+    },
+    {
+      id: 'nptel',
+      name: 'NPTEL Certifications',
+      slides: [
+        {
+          image: 'assets/profile.jpg',
+          title: 'Programming in Java',
+          org: 'NPTEL',
+          description: 'A Java programming course covering core language concepts, object-oriented programming and practical problem solving.',
+          skills: ['Java', 'Object-Oriented Programming', 'Problem Solving'],
+          credential: 'NPTEL course certificate'
+        },
+        {
+          image: 'assets/WhatsApp Image 2026-09-23 at 11.36.15 AM.jpeg',
+          title: 'Data Structures and Algorithms using Java',
+          org: 'NPTEL',
+          description: 'Coursework focused on data structures, algorithms and their implementation using Java for efficient problem solving.',
+          skills: ['Data Structures', 'Algorithms', 'Java'],
+          credential: 'NPTEL course certificate'
+        }
+      ]
+    },
+    {
+      id: 'leadership',
+      name: 'Leadership & Community',
+      slides: [
+        {
+          image: 'assets/WhatsApp Image 2026-09-23 at 11.33.23 AM.jpeg',
+          title: 'Community Leadership',
+          org: 'Campus & Peer Communities',
+          description: 'Contributing through community programs, campus representation and peer learning initiatives.',
+          skills: ['Community', 'Learning', 'Leadership'],
+          credential: 'Leadership experience'
+        },
+        {
+          image: 'assets/WhatsApp Image 2026-11-11 at 4.59.20 PM.jpeg',
+          title: 'Campus Ambassador',
+          org: 'CampusCrew · Student Community',
+          description: 'Campus ambassador work involving communication, representation and student engagement.',
+          skills: ['Ambassador', 'Communication', 'Campus Outreach'],
+          credential: 'Community role'
+        }
+      ]
+    },
+    {
+      id: 'internship',
+      name: 'Summer Internship',
+      slides: [
+        {
+          image: 'assets/Screenshot 2026-09-23 115637.png',
+          title: 'Summer Internship 2026',
+          org: 'SKIT, Jaipur',
+          description: 'A web development internship completed from 26 June to 11 July 2026, with practical learning through HTML5, CSS and JavaScript.',
+          skills: ['HTML5', 'CSS', 'JavaScript'],
+          credential: 'Duration: 26 June – 11 July 2026'
+        }
+      ]
+    },
+    {
+      id: 'infosys',
+      name: 'Infosys Certifications',
+      slides: [
+        {
+          image: 'assets/Screenshot 2026-09-23 120253.png',
+          title: 'Infosys Springboard',
+          org: 'Infosys Springboard',
+          description: 'Online learning through industry-oriented courses, supported by structured modules and focused technical concepts.',
+          skills: ['Online Learning', 'Technical Skills', 'Professional Growth'],
+          credential: 'Certification learning'
+        }
+      ]
+    },
+    {
+      id: 'visits',
+      name: 'Visits & Experiences',
+      slides: [
+        {
+          image: 'assets/WhatsApp Image 2026-09-23 at 11.36.15 AM.jpeg',
+          title: 'CDTI Jaipur',
+          org: 'Central Detective Training Institute · Jaipur',
+          description: 'An educational visit providing exposure to cybercrime awareness, digital safety, modern policing and technology-assisted crime investigation. Learning areas included 1930, RajCop, Chakshu, Sanchar Saathi and foundational awareness of the DPDP Act.',
+          skills: ['Cybercrime Awareness', 'Digital Safety', 'DPDP Act', '1930', 'RajCop'],
+          credential: 'Institutional visit'
+        },
+        {
+          image: 'assets/WhatsApp Image 2026-09-23 at 11.33.23 AM.jpeg',
+          title: 'STPI Jaipur',
+          org: 'Software Technology Parks of India · Ministry of Electronics and IT',
+          description: 'An educational visit offering exposure to India’s IT/ITeS ecosystem, startup incubation, data communication infrastructure and software industry growth.',
+          skills: ['IT Ecosystem', 'Incubation', 'Data Communication', 'Industry Collaboration'],
+          credential: 'STPI Jaipur established in 1998'
+        },
+        {
+          image: 'assets/Screenshot 2026-11-11 191413.png',
+          title: 'R-CAT Jaipur',
+          org: 'Rajasthan Centre of Advanced Technology · Jaipur',
+          description: 'An educational visit providing exposure to advanced technology education, industry-oriented training, emerging technologies and employability-focused skill development.',
+          skills: ['AI', 'Machine Learning', 'Emerging Technology', 'Industry Training'],
+          credential: 'Department of IT & Communication, Government of Rajasthan'
+        }
+      ]
+    }
+  ];
+
+  let activeCategory = 0;
+  let activeSlide = 0;
+  let timer = null;
+  let paused = false;
+  let transitionTimer = null;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'achievement-lightbox';
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', 'Achievement image preview');
+  lightbox.innerHTML = '<button class="achievement-lightbox-close" type="button" aria-label="Close preview">ESC ✕</button><img src="" alt="">';
+  document.body.appendChild(lightbox);
+  const lightboxImage = lightbox.querySelector('img');
+  const lightboxClose = lightbox.querySelector('.achievement-lightbox-close');
+
+  const openLightbox = () => {
+    const slide = achievementData[activeCategory].slides[activeSlide];
+    if (!slide.image) return;
+    lightboxImage.src = slide.image;
+    lightboxImage.alt = slide.title;
+    lightbox.classList.add('open');
+    lightbox.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('no-scroll');
+  };
+  const closeLightbox = () => {
+    lightbox.classList.remove('open');
+    lightbox.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('no-scroll');
+  };
+
+  imageButton.addEventListener('click', openLightbox);
+  lightboxClose.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && lightbox.classList.contains('open')) closeLightbox();
+    if (!lightbox.classList.contains('open') && gallery.contains(document.activeElement)) {
+      if (e.key === 'ArrowLeft') showSlide(activeSlide - 1);
+      if (e.key === 'ArrowRight') showSlide(activeSlide + 1);
+    }
+  });
+
+  const stopAutoplay = () => {
+    if (timer) clearInterval(timer);
+    timer = null;
+  };
+  const startAutoplay = () => {
+    stopAutoplay();
+    if (paused || reduced) return;
+    timer = setInterval(() => showSlide(activeSlide + 1, false), 2000);
+  };
+
+  const renderCategories = () => {
+    archive.innerHTML = '';
+    achievementData.forEach((category, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'achievement-category' + (i === activeCategory ? ' active' : '');
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', i === activeCategory ? 'true' : 'false');
+      button.innerHTML =
+        `<img src="${category.slides[0].image}" alt="" loading="lazy">` +
+        `<span class="achievement-category-copy">` +
+          `<span class="achievement-category-name">${category.name}</span>` +
+          `<span class="achievement-category-count">${String(category.slides.length).padStart(2, '0')} ${category.slides.length === 1 ? 'ITEM' : 'ITEMS'}</span>` +
+        `</span>`;
+      button.addEventListener('click', () => switchCategory(i));
+      archive.appendChild(button);
+    });
+  };
+
+  function renderDots() {
+    dots.innerHTML = '';
+    const slides = achievementData[activeCategory].slides;
+    slides.forEach((slide, i) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'achievement-dot' + (i === activeSlide ? ' active' : '');
+      dot.setAttribute('aria-label', `Show ${slide.title}`);
+      dot.addEventListener('click', () => showSlide(i));
+      dots.appendChild(dot);
+    });
+  }
+
+  function renderSlide(animate = true) {
+    const category = achievementData[activeCategory];
+    const slide = category.slides[activeSlide];
+    const count = category.slides.length;
+
+    if (animate) {
+      imageButton.classList.add('is-switching');
+      details.classList.add('is-switching');
+      if (transitionTimer) clearTimeout(transitionTimer);
+    }
+
+    const apply = () => {
+      categoryLabel.textContent = category.name;
+      indexLabel.textContent = String(activeSlide + 1).padStart(2, '0');
+      progress.textContent = `${String(activeSlide + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+      title.textContent = slide.title;
+      org.textContent = slide.org;
+      description.textContent = slide.description;
+      credential.textContent = slide.credential || '';
+      skills.innerHTML = slide.skills.map(skill => `<span>${skill}</span>`).join('');
+
+      if (slide.image) {
+        image.src = slide.image;
+        image.alt = `${slide.title} — ${slide.org}`;
+        image.style.display = 'block';
+      } else {
+        image.removeAttribute('src');
+        image.alt = '';
+        image.style.display = 'none';
+      }
+
+      renderDots();
+      requestAnimationFrame(() => {
+        imageButton.classList.remove('is-switching');
+        details.classList.remove('is-switching');
+      });
+    };
+
+    if (animate) transitionTimer = setTimeout(apply, 180);
+    else apply();
+  }
+
+  function showSlide(index, restart = true) {
+    const slides = achievementData[activeCategory].slides;
+    activeSlide = (index + slides.length) % slides.length;
+    renderSlide(!reduced);
+    if (restart) startAutoplay();
+  }
+
+  function switchCategory(index) {
+    if (index === activeCategory) return;
+    activeCategory = index;
+    activeSlide = 0;
+    paused = false;
+    renderCategories();
+    feature.classList.add('switching');
+    setTimeout(() => {
+      renderSlide(true);
+      feature.classList.remove('switching');
+      startAutoplay();
+    }, reduced ? 0 : 220);
+  }
+
+  prev.addEventListener('click', () => showSlide(activeSlide - 1));
+  next.addEventListener('click', () => showSlide(activeSlide + 1));
+  feature.addEventListener('mouseenter', () => { paused = true; stopAutoplay(); });
+  feature.addEventListener('mouseleave', () => { paused = false; startAutoplay(); });
+
+  renderCategories();
+  renderSlide(false);
+  startAutoplay();
+}
+
+/* ============================================================
+   NEW ACHIEVEMENTS & EXPERIENCES GALLERY
+   ============================================================ */
+function initAchXp() {
+  const grid = $('#achxpGrid');
+  const detail = $('#achxpDetail');
+  if (!grid || !detail) return;
+
+  const fallbackCategories = [
+    {
+      title: 'Hackathons',
+      count: '03 ITEMS',
+      cover: 'assets/Screenshot 2026-11-11 191413.png',
+      slides: [
+        { title: "SPHINX'26", org: '24-Hour Hackathon', date: '2026', desc: 'A 24-hour hackathon experience focused on rapid ideation, teamwork and building a working solution under pressure.', skills: ['Teamwork', 'Rapid Prototyping', 'Problem Solving'], image: null },
+        { title: 'Smart India Hackathon', org: 'Government of India', date: '2026', desc: 'National-level hackathon participation involving practical problem statements, team collaboration and constrained-time delivery.', skills: ['Innovation', 'Collaboration', 'Product Thinking'], image: null },
+        { title: 'Hackathon Experience', org: 'Organizing institution', date: 'Pending verification', desc: 'Original certificate details will appear here once the uploaded certificate is verified.', skills: ['Achievement', 'Teamwork'], image: null }
+      ]
+    },
+    {
+      title: 'NPTEL Certifications',
+      count: '02 ITEMS',
+      cover: 'assets/profile.jpg',
+      slides: [
+        { title: 'Programming in Java', org: 'NPTEL', date: 'Certificate details pending', desc: 'A Java programming course covering core language concepts, object-oriented programming and practical problem solving.', skills: ['Java', 'Object-Oriented Programming', 'Problem Solving'], image: null },
+        { title: 'Data Structures and Algorithms using Java', org: 'NPTEL', date: 'Certificate details pending', desc: 'A structured course covering data structures, algorithms and their implementation using Java.', skills: ['Data Structures', 'Algorithms', 'Java'], image: null }
+      ]
+    },
+    {
+      title: 'Leadership & Community',
+      count: '04 ITEMS',
+      cover: 'assets/WhatsApp Image 2026-09-23 at 11.33.23 AM.jpeg',
+      slides: [
+        { title: 'Microsoft Student Ambassadors', org: 'Microsoft Learn Student Ambassadors', date: 'Community participation', desc: 'Registered member on the Community Influencer path within the Microsoft student developer community.', skills: ['Community', 'Learning', 'Leadership'], image: null },
+        { title: 'CampusCrew Student Ambassador', org: 'CampusCrew', date: 'Campus role', desc: 'Campus ambassador responsibilities involving communication, representation and student engagement.', skills: ['Ambassador', 'Communication', 'Outreach'], image: null },
+        { title: 'Programming Excellence Community Mentor', org: 'Programming Excellence Community', date: '2026', desc: 'Mentoring peers through structured learning, DSA discussions and collaborative problem solving.', skills: ['Mentorship', 'DSA', 'Peer Learning'], image: null },
+        { title: "TechNova'26 Coordinator", org: 'Technical Event', date: '2026', desc: 'Coordinator role contributing to campus technical event planning and team activity.', skills: ['Coordination', 'Teamwork', 'Leadership'], image: null }
+      ]
+    },
+    {
+      title: 'Summer Internship',
+      count: '01 ITEM',
+      cover: 'assets/Screenshot 2026-09-23 115637.png',
+      slides: [
+        { title: 'Summer Internship 2026', org: 'Swami Keshvanand Institute of Technology (SKIT), Jaipur', date: '26 June – 11 July 2026', desc: 'Practical web development learning through HTML5, CSS and JavaScript.', skills: ['HTML5', 'CSS', 'JavaScript'], image: null }
+      ]
+    },
+    {
+      title: 'Infosys Certifications',
+      count: 'MULTIPLE ITEMS',
+      cover: 'assets/Screenshot 2026-09-23 120253.png',
+      slides: [
+        { title: 'Infosys Springboard Certifications', org: 'Infosys Springboard', date: 'Original certificates pending upload', desc: 'Each original certificate and its verified course title will be displayed here as separate slides.', skills: ['Professional Learning', 'Technical Skills'], image: null }
+      ]
+    },
+    {
+      title: 'Visits & Experiences',
+      count: '03 VISITS',
+      cover: 'assets/WhatsApp Image 2026-11-11 at 4.59.20 PM.jpeg',
+      slides: [
+        { title: 'CDTI Jaipur', org: 'Central Detective Training Institute · BPR&D · Jaipur', date: 'Visit details pending', desc: 'Exposure to cybercrime awareness, digital safety, modern policing and technology-assisted crime investigation, including 1930, RajCop, Chakshu, Sanchar Saathi and DPDP Act awareness.', skills: ['Cybercrime Awareness', 'Digital Safety', 'DPDP Act'], image: null },
+        { title: 'STPI Jaipur', org: 'Software Technology Parks of India · Ministry of Electronics and IT', date: 'Visit details pending', desc: 'Exposure to the IT/ITeS ecosystem, startup incubation, data communication infrastructure and software industry growth.', skills: ['IT Ecosystem', 'Incubation', 'Data Communication'], image: null },
+        { title: 'R-CAT Jaipur', org: 'Rajasthan Centre of Advanced Technology · Jaipur', date: 'Visit details pending', desc: 'Exposure to advanced technology education, industry-oriented training, emerging technologies and employability-focused skill development.', skills: ['AI', 'Machine Learning', 'Industry Training'], image: null }
+      ]
+    }
+  ];
+  const categories = window.PORTFOLIO_ACHIEVEMENTS;
+  if (!Array.isArray(categories) || !categories.length) return;
+
+  let activeCategory = 0;
+  let activeSlide = 0;
+  let timer = null;
+  let hovered = false;
+
+  const close = $('#achxpClose');
+  const categoryIndex = $('#achxpCategoryIndex');
+  const categoryTitle = $('#achxpCategoryTitle');
+  const categoryCount = $('#achxpCategoryCount');
+  const slideCategory = $('#achxpSlideCategory');
+  const slideIndex = $('#achxpSlideIndex');
+  const slideTitle = $('#achxpSlideTitle');
+  const slideOrg = $('#achxpSlideOrg');
+  const slideDesc = $('#achxpSlideDesc');
+  const slideSkills = $('#achxpSlideSkills');
+  const slideDate = $('#achxpSlideDate');
+  const image = $('#achxpImage');
+  const pdf = $('#achxpPdf');
+  const imageButton = $('#achxpImageButton');
+  const placeholder = $('#achxpPlaceholder');
+  const openFile = $('#achxpOpenFile');
+  const verifyLink = $('#achxpVerify');
+  const dots = $('#achxpDots');
+  const prev = $('#achxpPrev');
+  const next = $('#achxpNext');
+  const detailCopy = detail.querySelector('.achxp-detail-copy');
+
+  const getSlides = category => category.items.flatMap(item => {
+    const media = Array.isArray(item.media) ? item.media.filter(file => file && file.src) : [];
+    if (item.certificatePdf) {
+      media.push({
+        src: item.certificatePdf,
+        type: /\.pdf(?:$|[?#])/i.test(item.certificatePdf) ? 'pdf' : 'image'
+      });
+    }
+    return (media.length ? media : [null]).map(mediaFile => ({ ...item, mediaFile }));
+  });
+
+  const stopTimer = () => { if (timer) clearInterval(timer); timer = null; };
+  const startTimer = () => {
+    stopTimer();
+    if (hovered || reduced) return;
+    if (getSlides(categories[activeCategory]).length > 1) {
+      timer = setInterval(() => showSlide(activeSlide + 1, false), 2000);
+    }
+  };
+
+  const renderCards = () => {
+    grid.innerHTML = '';
+    categories.forEach((category, i) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'achxp-card reveal-up';
+      card.setAttribute('aria-label', `Open ${category.title}, ${category.items.length} ${category.itemLabel || 'items'}`);
+      const copy = document.createElement('span');
+      copy.className = 'achxp-card-copy';
+      const index = document.createElement('span');
+      index.className = 'achxp-card-index';
+      index.textContent = String(i + 1).padStart(2, '0');
+      const heading = document.createElement('span');
+      heading.className = 'achxp-card-title';
+      heading.textContent = category.title;
+      const count = document.createElement('span');
+      count.className = 'achxp-card-count';
+      count.textContent = `${String(category.items.length).padStart(2, '0')} ${category.itemLabel || 'ITEMS'}`;
+      copy.append(index, heading, count);
+      card.appendChild(copy);
+      card.addEventListener('click', () => openCategory(i));
+      grid.appendChild(card);
+    });
+  };
+
+  const renderDots = () => {
+    dots.innerHTML = '';
+    getSlides(categories[activeCategory]).forEach((slide, i) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'achxp-dot' + (i === activeSlide ? ' active' : '');
+      dot.setAttribute('aria-label', `Show ${slide.title}`);
+      dot.addEventListener('click', () => showSlide(i));
+      dots.appendChild(dot);
+    });
+  };
+
+  const applySlide = () => {
+    const category = categories[activeCategory];
+    const slides = getSlides(category);
+    if (!slides.length) return;
+    const slide = slides[activeSlide];
+    categoryIndex.textContent = String(activeCategory + 1).padStart(2, '0');
+    categoryTitle.textContent = category.title;
+    categoryCount.textContent = `${String(category.items.length).padStart(2, '0')} ${category.itemLabel || 'ITEMS'}`;
+    slideCategory.textContent = category.title;
+    slideIndex.textContent = `${String(activeSlide + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+    slideTitle.textContent = slide.title;
+    slideOrg.textContent = slide.organization || '';
+    slideDesc.textContent = slide.description || '';
+    slideDate.textContent = slide.date || '';
+    slideSkills.innerHTML = '';
+    (slide.skills || []).forEach(skill => {
+      const tag = document.createElement('span');
+      tag.textContent = skill;
+      slideSkills.appendChild(tag);
+    });
+    verifyLink.hidden = !slide.verificationUrl;
+    if (slide.verificationUrl) verifyLink.href = slide.verificationUrl;
+
+    const media = slide.mediaFile;
+    const isPdf = media && (media.type === 'pdf' || /\.pdf(?:$|[?#])/i.test(media.src));
+    image.style.display = 'none';
+    pdf.style.display = 'none';
+    pdf.removeAttribute('src');
+    openFile.hidden = !media;
+    if (media && isPdf) {
+      pdf.src = media.src;
+      pdf.title = `${slide.title} certificate`;
+      pdf.style.display = 'block';
+      openFile.href = media.src;
+      placeholder.classList.remove('show');
+    } else if (media) {
+      image.src = media.src;
+      image.alt = media.alt || `${slide.title} — ${slide.organization || ''}`;
+      image.style.display = 'block';
+      openFile.href = media.src;
+      placeholder.classList.remove('show');
+    } else {
+      image.removeAttribute('src');
+      image.alt = '';
+      placeholder.textContent = 'Original image or PDF not added yet';
+      placeholder.classList.add('show');
+    }
+    renderDots();
+    requestAnimationFrame(() => {
+      imageButton.classList.remove('is-switching');
+      detailCopy.classList.remove('is-switching');
+    });
+  };
+
+  function showSlide(index, restart = true) {
+    const slides = getSlides(categories[activeCategory]);
+    if (!slides.length) return;
+    activeSlide = (index + slides.length) % slides.length;
+    if (!reduced) {
+      imageButton.classList.add('is-switching');
+      detailCopy.classList.add('is-switching');
+    }
+    setTimeout(applySlide, reduced ? 0 : 180);
+    if (restart) startTimer();
+  }
+
+  function openCategory(index) {
+    activeCategory = index;
+    activeSlide = 0;
+    applySlide();
+    detail.classList.add('open');
+    detail.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('no-scroll');
+    close.focus();
+    startTimer();
+  }
+
+  const closeDetail = () => {
+    stopTimer();
+    detail.classList.remove('open');
+    detail.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('no-scroll');
+  };
+
+  close.addEventListener('click', closeDetail);
+  prev.addEventListener('click', () => showSlide(activeSlide - 1));
+  next.addEventListener('click', () => showSlide(activeSlide + 1));
+  detail.addEventListener('mouseenter', () => { hovered = true; stopTimer(); });
+  detail.addEventListener('mouseleave', () => { hovered = false; startTimer(); });
+  addEventListener('keydown', e => {
+    if (!detail.classList.contains('open')) return;
+    if (e.key === 'Escape') closeDetail();
+    if (e.key === 'ArrowLeft') showSlide(activeSlide - 1);
+    if (e.key === 'ArrowRight') showSlide(activeSlide + 1);
+  });
+
+  renderCards();
+}
+
+/* ============================================================
    BOOT
    ============================================================ */
 document.addEventListener('DOMContentLoaded', () => {
@@ -1182,6 +1947,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initMagnetic();
   initTilt();
   initWork();
+  initProjectDetails();
   initTimeline();
   initTags();
   initMenuTags();
@@ -1196,6 +1962,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFooter();
   initKinetic();
   initSecret();
+  initAchXp();
 });
 
 })();

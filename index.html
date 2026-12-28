@@ -404,9 +404,68 @@
           </div>
         </div>
       </article>
+
+      <article class="project project-new project-algoviz" data-project-id="algoviz" style="--accent:#b9dbe8">
+        <div class="project-inner">
+          <div class="project-info">
+            <span class="project-num">06</span>
+            <div class="project-meta-row">
+              <h3 class="project-name">ALGOVIZ</h3>
+              <span class="project-badge project-status">ONGOING</span>
+            </div>
+            <p class="project-type">Interactive DSA Learning &amp; Visualization Platform</p>
+            <p class="project-desc">Explore data structures and algorithms through interactive visualizations and step-by-step execution, with examples such as Two Sum.</p>
+            <div class="project-tech">
+              <span>React</span><span>TypeScript</span><span>Vite</span><span>Tailwind CSS v4</span>
+            </div>
+            <button class="btn btn-ghost project-detail-trigger" type="button" data-project-details="algoviz">
+              <span class="btn-text">VIEW DETAILS</span><span class="btn-arrow">→</span>
+            </button>
+          </div>
+          <div class="project-visual">
+            <div class="project-shot project-asset-frame algoviz-asset-frame">
+              <img class="project-asset-image" data-project-image alt="" loading="lazy" decoding="async">
+              <span class="project-asset-caption">OFFICIAL PROJECT LOGO</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="project project-new project-rahomitra" data-project-id="rahomitra" style="--accent:#d8d1bd">
+        <div class="project-inner">
+          <div class="project-info">
+            <span class="project-num">07</span>
+            <div class="project-meta-row">
+              <h3 class="project-name">RAHOMITRA</h3>
+              <span class="project-badge project-status">IN DEVELOPMENT</span>
+            </div>
+            <p class="project-type">PG Accommodation Management Platform</p>
+            <p class="project-desc">A role-based platform for students, PG owners and super admins, bringing accommodation, billing and community workflows together.</p>
+            <div class="project-tech">
+              <span>React</span><span>TypeScript</span><span>Node.js · Planned</span><span>Express · Planned</span>
+            </div>
+            <button class="btn btn-ghost project-detail-trigger" type="button" data-project-details="rahomitra">
+              <span class="btn-text">VIEW DETAILS</span><span class="btn-arrow">→</span>
+            </button>
+          </div>
+          <div class="project-visual">
+            <div class="project-shot project-asset-frame rahomitra-asset-frame">
+              <img class="project-asset-image" data-project-image alt="" loading="lazy" decoding="async">
+              <span class="project-asset-caption">OFFICIAL PROJECT LOGO</span>
+            </div>
+          </div>
+        </div>
+      </article>
     </div>
   </div>
 </section>
+
+<div class="project-detail" id="projectDetail" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="projectDetailTitle">
+  <button class="project-detail-close" id="projectDetailClose" type="button" aria-label="Close project details">
+    <span>ESC</span><span>×</span>
+  </button>
+  <div class="project-detail-content" id="projectDetailContent"></div>
+</div>
 
 <!-- 05 JOURNEY -->
 <section class="section journey" id="journey">
@@ -457,48 +516,58 @@
   <div class="container">
     <div class="section-head">
       <span class="section-num">06</span>
-      <span class="section-label">— ACHIEVEMENTS &amp; ACTIVITIES</span>
+      <span class="section-label">— ACHIEVEMENTS &amp; EXPERIENCES</span>
       <span class="section-line"></span>
     </div>
 
-    <div class="ach-grid">
-      <article class="ach-card reveal-up" data-tilt data-cursor="EXPLORE">
-        <span class="ach-num">01</span>
-        <h3 class="ach-title">Workshops</h3>
-        <p class="ach-desc">Hands-on learning through Full Stack Web Development using AI workshop — building real applications end to end.</p>
-        <span class="ach-more">Full Stack Web Dev + AI · Practical Build Sessions</span>
-      </article>
-
-      <article class="ach-card reveal-up" style="--d:.08s" data-tilt data-cursor="EXPLORE">
-        <span class="ach-num">02</span>
-        <h3 class="ach-title">Hackathons</h3>
-        <p class="ach-desc">Competing under pressure at Smart India Hackathon — shipping working prototypes within tight time limits.</p>
-        <span class="ach-more">Smart India Hackathon · Team Prototyping</span>
-      </article>
-
-      <article class="ach-card reveal-up" style="--d:.16s" data-tilt data-cursor="EXPLORE">
-        <span class="ach-num">03</span>
-        <h3 class="ach-title">Programming Excellence Community</h3>
-        <p class="ach-desc">As a mentor, I learn more by sharing knowledge, guiding others, and growing together through every challenge.</p>
-        <span class="ach-more">DSA · Problem Solving · Peer Learning</span>
-      </article>
-
-      <article class="ach-card reveal-up" style="--d:.24s" data-tilt data-cursor="EXPLORE">
-        <span class="ach-num">04</span>
-        <h3 class="ach-title">College Activities</h3>
-        <p class="ach-desc">Participating in technical events and campus initiatives at SKIT Jaipur beyond the classroom.</p>
-        <span class="ach-more">Technical Events · Campus Involvement</span>
-      </article>
-
-      <article class="ach-card ach-wide reveal-up" style="--d:.32s" data-tilt data-cursor="EXPLORE">
-        <span class="ach-num">05</span>
-        <h3 class="ach-title">Leadership / Team Projects</h3>
-        <p class="ach-desc">Leading and collaborating on team projects — dividing work, reviewing code and delivering a shared product on schedule.</p>
-        <span class="ach-more">Team Coordination · Code Review · Delivery</span>
-      </article>
-    </div>
+    <div class="achxp-grid reveal-up" id="achxpGrid" aria-label="Achievement categories"></div>
   </div>
 </section>
+
+<div class="achxp-detail" id="achxpDetail" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Achievement category details">
+  <button class="achxp-detail-back" id="achxpClose" type="button" aria-label="Close and return to categories">
+    <span>←</span><span>BACK TO ACHIEVEMENTS</span>
+  </button>
+  <div class="achxp-detail-inner">
+    <header class="achxp-detail-head">
+      <span id="achxpCategoryIndex">01</span>
+      <h2 id="achxpCategoryTitle">Hackathons</h2>
+      <span id="achxpCategoryCount">03 ITEMS</span>
+    </header>
+
+    <div class="achxp-detail-body">
+      <div class="achxp-detail-media">
+        <div class="achxp-detail-image" id="achxpImageButton">
+          <img id="achxpImage" src="" alt="" loading="lazy">
+          <iframe id="achxpPdf" title="Certificate PDF" loading="lazy"></iframe>
+          <span class="achxp-placeholder" id="achxpPlaceholder">Original document not uploaded</span>
+          <a class="achxp-expand" id="achxpOpenFile" href="#" target="_blank" rel="noopener noreferrer" hidden>OPEN ↗</a>
+        </div>
+      </div>
+
+      <article class="achxp-detail-copy" aria-live="polite">
+        <div class="achxp-copy-meta">
+          <span id="achxpSlideCategory">HACKATHONS</span>
+          <span id="achxpSlideIndex">01 / 03</span>
+        </div>
+        <h3 id="achxpSlideTitle"></h3>
+        <p class="achxp-org" id="achxpSlideOrg"></p>
+        <p class="achxp-desc" id="achxpSlideDesc"></p>
+        <div class="achxp-skills" id="achxpSlideSkills"></div>
+        <div class="achxp-detail-links">
+          <p class="achxp-date" id="achxpSlideDate"></p>
+          <a id="achxpVerify" href="#" target="_blank" rel="noopener noreferrer" hidden>VERIFY CREDENTIAL ↗</a>
+        </div>
+      </article>
+    </div>
+
+    <footer class="achxp-detail-nav">
+      <button type="button" id="achxpPrev" aria-label="Previous item">←</button>
+      <div class="achxp-dots" id="achxpDots" role="tablist" aria-label="Choose item"></div>
+      <button type="button" id="achxpNext" aria-label="Next item">→</button>
+    </footer>
+  </div>
+</div>
 
 <!-- 07 CODE -->
 <section class="section code" id="code">
@@ -797,6 +866,8 @@
 
 </main>
 
+<script src="assets/achievements-data.js"></script>
+<script src="assets/project-details-data.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
